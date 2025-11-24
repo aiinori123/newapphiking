@@ -1,0 +1,639 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+
+// --- Inline Icons (SVG) ---
+// We use inline SVGs to avoid external dependency issues in this environment
+const IconTrees = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M10 10v.2A3 3 0 0 1 8.9 16v0H5v0h0a3 3 0 0 1-1-5.8V10a3 3 0 0 1 5.3-2.1"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .9-1.7l-2-6a1 1 0 0 0-1.9 0l-2 6a1 1 0 0 0 .9 1.7h.2l-2 3.3a1 1 0 0 0 .7 1.7H15l3 3.3a1 1 0 0 0 .7 1.7H12"/></svg>
+);
+const IconMap = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+);
+const IconNavigation = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+);
+const IconLoader2 = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+);
+const IconSearch = ({ className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+);
+const IconSort = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/></svg>
+);
+const IconMapPin = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+);
+const IconAlert = ({ className }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+);
+
+// --- Styles for Leaflet (Injected via <style>) ---
+const leafletStyles = `
+  .leaflet-container {
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+  }
+  /* Custom Marker Styles */
+  .custom-pin {
+    background: none;
+    border: none;
+  }
+  .pin-inner {
+    background-color: #059669; /* Emerald 600 */
+    color: white;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid white;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    transition: transform 0.2s;
+  }
+  .pin-inner:hover {
+    transform: scale(1.1);
+    background-color: #047857;
+  }
+  /* Scrollbar */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+  /* Popup Styling */
+  .leaflet-popup-content-wrapper {
+    border-radius: 0.75rem;
+    padding: 0;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+  }
+  .leaflet-popup-content {
+    margin: 0;
+    width: 280px !important;
+  }
+  .leaflet-popup-close-button {
+    color: white !important;
+    margin-top: 4px;
+    margin-right: 4px;
+  }
+`;
+
+const INITIAL_CENTER = [3.1478, 101.6953]; // Kuala Lumpur
+const INITIAL_ZOOM = 11;
+
+// Coordinates for State Capitals or major hiking hubs in Malaysia
+const MALAYSIA_STATES = [
+    { name: 'Johor', lat: 1.4854, lon: 103.7618 }, 
+    { name: 'Kedah', lat: 6.1184, lon: 100.3685 }, 
+    { name: 'Kelantan', lat: 6.1254, lon: 102.2381 }, 
+    { name: 'Kuala Lumpur', lat: 3.1478, lon: 101.6953 }, 
+    { name: 'Labuan', lat: 5.2831, lon: 115.2308 }, 
+    { name: 'Melaka', lat: 2.1896, lon: 102.2501 }, 
+    { name: 'Negeri Sembilan', lat: 2.7258, lon: 101.9424 }, 
+    { name: 'Pahang', lat: 3.8126, lon: 103.3256 }, 
+    { name: 'Penang', lat: 5.4141, lon: 100.3288 }, 
+    { name: 'Perak', lat: 4.5921, lon: 101.0901 }, 
+    { name: 'Perlis', lat: 6.4449, lon: 100.2048 }, 
+    { name: 'Putrajaya', lat: 2.9264, lon: 101.6964 }, 
+    { name: 'Sabah', lat: 5.9788, lon: 116.0753 }, 
+    { name: 'Sarawak', lat: 1.5533, lon: 110.3592 }, 
+    { name: 'Selangor', lat: 3.0738, lon: 101.5183 }, 
+    { name: 'Terengganu', lat: 5.3117, lon: 103.1324 }, 
+];
+
+// Keywords used to filter Wikipedia results
+const CATEGORIES = {
+    ALL: [], 
+    MOUNTAIN: ['gunung', 'bukit', 'mount', 'mountain', 'hill', 'peak', 'ridge', 'tabur', 'elevation'],
+    WATER: ['waterfall', 'air terjun', 'jeram', 'lake', 'tasik', 'river', 'sungai', 'hot spring', 'kolam'],
+    NATURE: ['forest', 'hutan', 'rimba', 'park', 'taman', 'reserve', 'cave', 'gua', 'jungle', 'valley', 'lembah', 'recreational', 'rekreasi']
+};
+
+const HIKING_KEYWORDS = [
+  ...CATEGORIES.MOUNTAIN,
+  ...CATEGORIES.WATER,
+  ...CATEGORIES.NATURE
+];
+
+// Global Variables for Map Instance (to avoid React re-render issues with Leaflet)
+let mapInstance = null;
+let markerLayerGroup = null;
+let customIconInstance = null;
+
+// --- Helper Functions ---
+
+const getSpotCategory = (title) => {
+    const lowerTitle = title.toLowerCase();
+    if (CATEGORIES.MOUNTAIN.some(k => lowerTitle.includes(k))) return 'Mountain';
+    if (CATEGORIES.WATER.some(k => lowerTitle.includes(k))) return 'Water';
+    if (CATEGORIES.NATURE.some(k => lowerTitle.includes(k))) return 'Nature';
+    return 'Other';
+};
+
+const filterHikingSpots = (results) => {
+  return results.filter(item => {
+    const title = item.title.toLowerCase();
+    // Exclude generic terms that aren't locations
+    if (title.includes('history') || title.includes('politics') || title.includes('school')) return false;
+    return HIKING_KEYWORDS.some(keyword => title.includes(keyword));
+  });
+};
+
+// Initialize custom marker icon using Leaflet
+const initializeCustomIcon = () => {
+    if (!window.L || typeof window.L.divIcon !== 'function') return null;
+    customIconInstance = window.L.divIcon({
+        className: 'custom-pin',
+        html: `<div class="pin-inner"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 36],
+        popupAnchor: [0, -36],
+    });
+    return customIconInstance;
+};
+
+// --- Map Component Wrapper ---
+const LeafletMapWrapper = ({ center, zoom, spots, onMoveEnd, setSelectedSpot }) => {
+    useEffect(() => {
+        // Wait for Leaflet (L) to be available
+        if (!window.L || !document.getElementById('map-container')) return;
+
+        if (!customIconInstance) {
+            initializeCustomIcon();
+        }
+
+        // Initialize Map if not exists
+        if (!mapInstance && window.L.map) {
+            mapInstance = window.L.map('map-container', {
+                zoomControl: true,
+                minZoom: 5,
+            }).setView(center, zoom);
+
+            window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(mapInstance);
+            
+            markerLayerGroup = window.L.layerGroup().addTo(mapInstance);
+
+            // Handle Map Movement (Debounced)
+            let moveTimeout;
+            mapInstance.on('moveend', () => {
+                clearTimeout(moveTimeout);
+                moveTimeout = setTimeout(() => {
+                    const mapCenter = mapInstance.getCenter();
+                    const mapBounds = mapInstance.getBounds();
+                    const northEast = mapBounds.getNorthEast();
+                    const centerLatLng = window.L.latLng(mapCenter.lat, mapCenter.lng);
+                    // Distance based radius calculation
+                    const radiusMeters = centerLatLng.distanceTo(northEast);
+                    // Clamp radius to API limit (10km max)
+                    const safeRadius = Math.min(Math.max(Math.round(radiusMeters), 10), 10000);
+
+                    onMoveEnd(mapCenter, mapInstance.getZoom(), safeRadius);
+                }, 500);
+            });
+        } else if (mapInstance) {
+            // Programmatic move (e.g. from Search or State selector)
+            const currentCenter = mapInstance.getCenter();
+            const newLatLng = window.L.latLng(center[0], center[1]);
+            const dist = currentCenter.distanceTo(newLatLng);
+            const currentZoom = mapInstance.getZoom();
+
+            // Only flyTo if significant distance change to avoid feedback loops
+            if (dist > 100 || currentZoom !== zoom) {
+                mapInstance.setView(center, zoom, { animate: true });
+            }
+        }
+    }, [center, zoom, onMoveEnd]);
+
+    // Effect: Update Markers when spots data changes
+    useEffect(() => {
+        if (!mapInstance || !markerLayerGroup || !customIconInstance) return;
+
+        markerLayerGroup.clearLayers();
+
+        spots.forEach(spot => {
+            const marker = window.L.marker([spot.lat, spot.lon], { icon: customIconInstance });
+            const cat = getSpotCategory(spot.title);
+            const encodedTitle = encodeURIComponent(spot.title);
+            
+            // Rich Popup Content with External Links
+            const popupContent = `
+                <div class="font-sans">
+                    <div class="bg-emerald-600 p-3 text-white">
+                        <div class="flex items-center gap-2 mb-1 opacity-90">
+                            <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-white/20">${cat}</span>
+                        </div>
+                        <h3 class="font-bold text-lg leading-tight">${spot.title}</h3>
+                        <div class="text-xs opacity-80 mt-1">Lat: ${spot.lat.toFixed(4)}, Lon: ${spot.lon.toFixed(4)}</div>
+                    </div>
+                    
+                    <div class="p-3 bg-white">
+                         <div class="grid grid-cols-1 gap-2">
+                            <a href="https://www.alltrails.com/search?q=${encodedTitle}" 
+                               target="_blank" 
+                               class="flex items-center justify-center gap-2 w-full text-xs font-semibold py-2 rounded border border-emerald-600 text-emerald-700 hover:bg-emerald-50 transition-colors">
+                               Search AllTrails
+                            </a>
+                            <a href="https://www.lonelyplanet.com/search?q=${encodedTitle}" 
+                               target="_blank" 
+                               class="flex items-center justify-center gap-2 w-full text-xs font-semibold py-2 rounded border border-blue-600 text-blue-700 hover:bg-blue-50 transition-colors">
+                               Search Lonely Planet
+                            </a>
+                            <div class="flex gap-2 mt-1">
+                                <a href="https://en.wikipedia.org/?curid=${spot.pageid}" 
+                                   target="_blank" 
+                                   class="flex-1 text-center text-xs text-slate-500 hover:text-emerald-600 hover:underline py-1">
+                                   Wikipedia
+                                </a>
+                                <a href="https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lon}" 
+                                   target="_blank" 
+                                   class="flex-1 text-center text-xs text-slate-500 hover:text-emerald-600 hover:underline py-1">
+                                   Navigate
+                                </a>
+                            </div>
+                         </div>
+                    </div>
+                </div>
+            `;
+            marker.bindPopup(popupContent);
+            marker.on('click', () => setSelectedSpot(spot));
+            marker.spotData = spot;
+            markerLayerGroup.addLayer(marker);
+        });
+    }, [spots, setSelectedSpot]);
+
+    return <div id="map-container" className="w-full h-full" />;
+};
+
+// --- Main App Component ---
+export default function App() {
+  const [allSpots, setAllSpots] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [viewState, setViewState] = useState({ center: INITIAL_CENTER, zoom: INITIAL_ZOOM, radius: 10000 });
+  const [selectedSpot, setSelectedSpot] = useState(null);
+  const [isLeafletReady, setIsLeafletReady] = useState(false);
+  
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+
+  const [activeFilter, setActiveFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('DISTANCE');
+  const [selectedState, setSelectedState] = useState('');
+
+  // Load Leaflet Scripts Dynamically (CDN)
+  useEffect(() => {
+    if (window.L && window.L.map) {
+        setIsLeafletReady(true);
+        return;
+    }
+
+    const leafletUrl = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    const cssUrl = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+
+    if (!document.querySelector(`link[href="${cssUrl}"]`)) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = cssUrl;
+        document.head.appendChild(link);
+    }
+
+    if (!document.querySelector(`script[src="${leafletUrl}"]`)) {
+        const script = document.createElement('script');
+        script.src = leafletUrl;
+        script.onload = () => {
+            setIsLeafletReady(true);
+            fetchHikingSpots(INITIAL_CENTER[0], INITIAL_CENTER[1], 10000);
+        };
+        document.head.appendChild(script);
+    }
+  }, []);
+
+  // API Fetch Function
+  const fetchHikingSpots = useCallback(async (lat, lon, radius) => {
+    setLoading(true);
+    setError(null);
+    try {
+      // Wikipedia Geosearch API
+      const safeLat = parseFloat(lat).toFixed(6);
+      const safeLon = parseFloat(lon).toFixed(6);
+      
+      const response = await fetch(`https://en.wikipedia.org/w/api.php?origin=*&action=query&list=geosearch&gscoord=${safeLat}|${safeLon}&gsradius=${radius}&gslimit=50&format=json`);
+      const data = await response.json();
+      
+      if (data.error) {
+          throw new Error(data.error.info || "API Error");
+      }
+
+      if (data.query && data.query.geosearch) {
+        setAllSpots(filterHikingSpots(data.query.geosearch));
+      } else {
+        setAllSpots([]);
+      }
+    } catch (err) {
+      console.error("Fetch error:", err);
+      setError(err.message || "Failed to fetch hiking spots.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Initial Load
+  useEffect(() => {
+     if (isLeafletReady) fetchHikingSpots(INITIAL_CENTER[0], INITIAL_CENTER[1], 10000);
+  }, [fetchHikingSpots, isLeafletReady]);
+
+  // Handle Map Panning
+  const handleMapMove = useCallback((center, zoom, radius) => {
+    setViewState({ center: [center.lat, center.lng], zoom: zoom, radius: radius });
+    // Fetch spots when map moves
+    fetchHikingSpots(center.lat, center.lng, radius);
+  }, [fetchHikingSpots]);
+
+  // Handle List Item Click
+  const handleSpotClick = useCallback((spot) => {
+    setSelectedSpot(spot);
+    if (mapInstance && window.L && markerLayerGroup) {
+        const targetMarker = markerLayerGroup.getLayers().find(m => m.spotData?.pageid === spot.pageid);
+        mapInstance.flyTo(window.L.latLng(spot.lat, spot.lon), 14, { duration: 0.5 });
+        if (targetMarker) targetMarker.openPopup();
+    }
+  }, []);
+
+  // Handle Text Search
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+
+    setIsSearching(true);
+    setError(null);
+
+    try {
+        const searchUrl = `https://en.wikipedia.org/w/api.php?origin=*&action=query&list=search&srsearch=${encodeURIComponent(searchQuery)}&format=json`;
+        const searchRes = await fetch(searchUrl);
+        const searchData = await searchRes.json();
+
+        if (searchData.query?.search?.length > 0) {
+            const firstResult = searchData.query.search[0];
+            const pageId = firstResult.pageid;
+            const coordsUrl = `https://en.wikipedia.org/w/api.php?origin=*&action=query&prop=coordinates&pageids=${pageId}&format=json`;
+            const coordsRes = await fetch(coordsUrl);
+            const coordsData = await coordsRes.json();
+
+            const pageData = coordsData.query.pages[pageId];
+            if (pageData.coordinates) {
+                const { lat, lon } = pageData.coordinates[0];
+                setViewState(prev => ({ ...prev, center: [lat, lon], zoom: 12 }));
+                // Manually trigger fetch
+                fetchHikingSpots(lat, lon, 10000);
+                setSearchQuery(''); 
+                setSelectedState(''); 
+            } else {
+                setError("Location found, but it has no coordinates.");
+            }
+        } else {
+            setError("No results found.");
+        }
+    } catch (err) {
+        console.error("Search Error:", err);
+        setError("Search failed.");
+    } finally {
+        setIsSearching(false);
+    }
+  };
+
+  // Handle State Selection
+  const handleStateChange = (e) => {
+      const stateName = e.target.value;
+      setSelectedState(stateName);
+      
+      const stateData = MALAYSIA_STATES.find(s => s.name === stateName);
+      if (stateData) {
+          setViewState(prev => ({
+              ...prev,
+              center: [stateData.lat, stateData.lon],
+              zoom: 11 
+          }));
+          // Manually fetch here
+          fetchHikingSpots(stateData.lat, stateData.lon, 10000);
+      }
+  };
+
+  // Filter and Sort Logic (Client-side)
+  const filteredAndSortedSpots = useMemo(() => {
+    let result = [...allSpots];
+
+    if (activeFilter !== 'ALL') {
+        result = result.filter(spot => {
+            const spotCat = getSpotCategory(spot.title).toUpperCase();
+            if (activeFilter === 'MOUNTAIN') return spotCat === 'MOUNTAIN';
+            if (activeFilter === 'WATER') return spotCat === 'WATER';
+            if (activeFilter === 'NATURE') return spotCat === 'NATURE';
+            return true;
+        });
+    }
+
+    result.sort((a, b) => {
+        if (sortBy === 'DISTANCE') {
+            return a.dist - b.dist;
+        } else if (sortBy === 'NAME') {
+            return a.title.localeCompare(b.title);
+        }
+        return 0;
+    });
+
+    return result;
+  }, [allSpots, activeFilter, sortBy]);
+
+  return (
+    <div className="flex flex-col h-screen bg-slate-50 text-slate-900 font-sans overflow-hidden">
+      {/* Inject Leaflet CSS */}
+      <style>{leafletStyles}</style>
+      
+      {/* Header */}
+      <header className="bg-emerald-800 text-white p-4 shadow-lg z-20 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
+        <div className="flex items-center gap-2 self-start md:self-center">
+          <IconTrees className="w-6 h-6 text-emerald-300" />
+          <h1 className="text-xl font-bold tracking-tight">Hiking Map</h1>
+        </div>
+
+        <form onSubmit={handleSearch} className="relative w-full md:w-80">
+            <input 
+                type="text" 
+                placeholder="Search location (e.g. Mount Kinabalu)" 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 rounded-full text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300 shadow-sm"
+            />
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                {isSearching ? <IconLoader2 className="w-4 h-4 animate-spin"/> : <IconSearch className="w-4 h-4"/>}
+            </div>
+        </form>
+
+        <div className="text-xs bg-emerald-900/50 px-3 py-1 rounded-full border border-emerald-700 hidden md:block">
+            Data provided by Wikipedia
+        </div>
+      </header>
+
+      <div className="flex flex-1 relative overflow-hidden">
+        
+        {/* Sidebar */}
+        <aside className="absolute z-[1000] bottom-0 w-full md:relative md:w-80 md:h-full bg-white shadow-xl md:shadow-none border-t md:border-t-0 md:border-r border-slate-200 flex flex-col transition-all duration-300 max-h-[50vh] md:max-h-full">
+          
+          {/* Sidebar Header: Stats & Controls */}
+          <div className="p-4 bg-slate-50 border-b border-slate-200 sticky top-0 z-10 space-y-3">
+            
+            {/* State Selector & Stats */}
+            <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                     <h2 className="font-semibold text-slate-700 flex items-center gap-2 text-sm">
+                        <IconMap className="w-4 h-4" />
+                        Spots ({filteredAndSortedSpots.length})
+                    </h2>
+                    
+                    {/* Sort Dropdown */}
+                    <div className="flex items-center gap-1 text-xs">
+                        <IconSort className="w-3 h-3 text-slate-400" />
+                        <select 
+                            value={sortBy} 
+                            onChange={(e) => setSortBy(e.target.value)}
+                            className="bg-transparent border-none outline-none text-slate-600 font-medium cursor-pointer"
+                        >
+                            <option value="DISTANCE">Nearest</option>
+                            <option value="NAME">Name (A-Z)</option>
+                        </select>
+                    </div>
+                </div>
+
+                {/* State Dropdown */}
+                <div className="relative">
+                    <IconMapPin className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-600 pointer-events-none" />
+                    <select
+                        value={selectedState}
+                        onChange={handleStateChange}
+                        className="w-full bg-white border border-slate-200 text-slate-700 text-sm rounded-md py-2 pl-8 pr-3 appearance-none focus:outline-none focus:ring-1 focus:ring-emerald-400 cursor-pointer hover:border-emerald-300"
+                    >
+                        <option value="" disabled>Select State to Explore...</option>
+                        {MALAYSIA_STATES.map(state => (
+                            <option key={state.name} value={state.name}>{state.name}</option>
+                        ))}
+                    </select>
+                </div>
+            </div>
+
+            {/* Filter Chips */}
+            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar pt-1">
+                {[
+                    { id: 'ALL', label: 'All' },
+                    { id: 'MOUNTAIN', label: 'Mountains' },
+                    { id: 'WATER', label: 'Water' },
+                    { id: 'NATURE', label: 'Parks' },
+                ].map(cat => (
+                    <button
+                        key={cat.id}
+                        onClick={() => setActiveFilter(cat.id)}
+                        className={`text-xs px-3 py-1.5 rounded-full whitespace-nowrap transition-colors border ${
+                            activeFilter === cat.id 
+                            ? 'bg-emerald-600 text-white border-emerald-600' 
+                            : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
+                        }`}
+                    >
+                        {cat.label}
+                    </button>
+                ))}
+            </div>
+
+            {error && (
+                <div className="bg-red-50 p-2 rounded border border-red-100 flex items-start gap-2">
+                    <IconAlert className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                    <p className="text-xs text-red-600">{error}</p>
+                </div>
+            )}
+          </div>
+          
+          {/* List Content */}
+          <div className="overflow-y-auto flex-1 p-2 space-y-2 custom-scrollbar bg-slate-50/50">
+            {loading && allSpots.length === 0 && (
+              <div className="flex justify-center items-center py-8 text-emerald-600">
+                <IconLoader2 className="w-6 h-6 animate-spin" />
+              </div>
+            )}
+            
+            {!loading && allSpots.length > 0 && filteredAndSortedSpots.length === 0 && (
+                 <div className="text-center py-8 text-slate-400 text-sm p-4">
+                    <p>No spots match your filter.</p>
+                    <button onClick={() => setActiveFilter('ALL')} className="text-emerald-600 hover:underline mt-1 text-xs">Clear filters</button>
+                 </div>
+            )}
+
+            {!loading && allSpots.length === 0 && (
+              <div className="text-center py-8 text-slate-400 text-sm p-4">
+                <p>No hiking spots found nearby.</p>
+                <p className="mt-2 text-xs">Pan to a greener area or select a State.</p>
+              </div>
+            )}
+
+            {filteredAndSortedSpots.map((spot) => (
+              <button
+                key={spot.pageid}
+                onClick={() => handleSpotClick(spot)}
+                className={`w-full text-left p-3 rounded-lg border transition-all hover:shadow-md ${
+                  selectedSpot?.pageid === spot.pageid 
+                    ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500' 
+                    : 'bg-white border-slate-200 hover:border-emerald-300'
+                }`}
+              >
+                <div className="flex justify-between items-start">
+                    <div className="font-medium text-slate-800 text-sm line-clamp-1">{spot.title}</div>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-medium shrink-0 ml-2">
+                        {getSpotCategory(spot.title)}
+                    </span>
+                </div>
+                <div className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                  <IconNavigation className="w-3 h-3" />
+                  {spot.dist.toFixed(1)}m away
+                </div>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        {/* Map Area */}
+        <div className="flex-1 relative h-full">
+          {loading && (
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] bg-white/90 backdrop-blur text-emerald-700 px-4 py-2 rounded-full shadow-lg border border-emerald-100 flex items-center gap-2 text-sm font-medium animate-in fade-in slide-in-from-top-4">
+              <IconLoader2 className="w-4 h-4 animate-spin" />
+              Scanning for trails...
+            </div>
+          )}
+          
+          {isLeafletReady ? (
+            <LeafletMapWrapper 
+                center={viewState.center} 
+                zoom={viewState.zoom} 
+                spots={filteredAndSortedSpots} 
+                onMoveEnd={handleMapMove} 
+                setSelectedSpot={setSelectedSpot} 
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-slate-500">
+                <IconLoader2 className="w-8 h-8 mr-2 animate-spin" />
+                Loading Map Libraries...
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
